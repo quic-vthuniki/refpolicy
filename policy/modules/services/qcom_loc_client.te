@@ -1,0 +1,31 @@
+policy_module(qcom_loc_client, 1.0)
+
+gen_require(`
+	type initrc_t;
+	role system_r;
+')
+
+########################################
+#
+# Declarations
+#
+
+type qcom_loc_client_t;
+type qcom_loc_client_exec_t;
+
+application_domain(qcom_loc_client_t, qcom_loc_client_exec_t)
+
+########################################
+#
+# qcom_loc_client local policy
+#
+
+# The test app is exec'd from adb shell (initrc_t, role system_r).
+# This role grant is specific to the test app, not to the LCA interface.
+role system_r types qcom_loc_client_t;
+
+# Enter the client domain when the test app is executed from adb shell (initrc_t)
+domtrans_pattern(initrc_t, qcom_loc_client_exec_t, qcom_loc_client_t)
+
+# LCA client rules (sockets, IPC to location_hal_daemon)
+qcom_loc_lca_client_rules(qcom_loc_client_t)

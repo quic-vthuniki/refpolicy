@@ -1,0 +1,61 @@
+## <summary>location hal daemon</summary>
+
+########################################
+## <summary>
+##	Grant the rules a location (LCA) client needs to talk to location_hal_daemon.
+## </summary>
+## <desc>
+##	<p>
+##	Any domain that links the LCA library and talks to location_hal_daemon
+##	calls this interface. It adds the domain to the qcom_loc_client_domain
+##	attribute and grants only the socket access LCA needs.
+##	</p>
+##	<p>
+##	It does not grant the system_r role or the exec transition into the
+##	domain. The client module must do those itself, if its domain is
+##	entered by exec from a system_r process.
+##	</p>
+## </desc>
+## <param name="domain">
+##	<summary>
+##	Domain of the LCA client.
+##	</summary>
+## </param>
+#
+interface(`qcom_loc_lca_client_rules',`
+	gen_require(`
+		type qcom_loc_sock_t, qcom_loc_client_sock_t, qcom_loc_hal_daemon_t;
+		type qcom_loc_etc_t, qcom_loc_data_t;
+		attribute qcom_loc_client_domain;
+	')
+
+	typeattribute $1 qcom_loc_client_domain;
+
+	# /run/loc_client: sockets the client creates there get qcom_loc_client_sock_t.
+	# filetrans_pattern also allows add/remove entries in the dir (rw_dir_perms).
+	filetrans_pattern($1, qcom_loc_sock_t, qcom_loc_client_sock_t, sock_file)
+
+	# own toclient_* socket file: create, use, remove
+	allow $1 qcom_loc_client_sock_t:sock_file { create unlink write getattr setattr };
+
+	# daemon socket (/run/loc_client/hal_daemon): write only, no create/unlink
+	allow $1 qcom_loc_sock_t:sock_file write;
+	allow $1 qcom_loc_hal_daemon_t:unix_dgram_socket sendto;
+
+	# own unix datagram socket: create, bind to toclient_*, connect to hal_daemon,
+	# receive, options, send
+	allow $1 self:unix_dgram_socket { create bind connect read write setopt sendto };
+
+	# /etc/gps.conf: LCA reads the location config
+	allow $1 qcom_loc_etc_t:file read_file_perms;
+
+	# /var/lib, /var/lib/location: path lookup only (no read of state files)
+	files_search_var_lib($1)
+	allow $1 qcom_loc_data_t:dir search_dir_perms;
+
+	# group lookup ("locclient")
+	auth_use_nsswitch($1)
+
+	# the LCA library logs through syslog
+	logging_send_syslog_msg($1)
+')

@@ -1,0 +1,71 @@
+policy_module(qcom_loc_hal_daemon, 1.0)
+
+########################################
+#
+# Declarations
+#
+
+type qcom_loc_hal_daemon_t;
+type qcom_loc_hal_daemon_exec_t;
+type qcom_loc_etc_t;
+
+# State kept by the daemon in /var/lib/location
+type qcom_loc_data_t;
+
+# Sockets and dirs owned by the daemon (/run/location, /run/loc_client, hal_daemon)
+type qcom_loc_sock_t;
+
+# Sockets created by LCA clients in /run/loc_client (toclient_*). Separate type so a
+# client can manage its own socket without being able to remove the daemon socket.
+type qcom_loc_client_sock_t;
+
+# Attribute for every LCA client domain. Declared here (the server side) so the
+# daemon module can grant the reverse path to clients. Clients add themselves
+# with qcom_loc_lca_client_rules() in qcom_loc_hal_daemon.if.
+attribute qcom_loc_client_domain;
+
+init_daemon_domain(qcom_loc_hal_daemon_t, qcom_loc_hal_daemon_exec_t)
+files_type(qcom_loc_etc_t)
+files_type(qcom_loc_data_t)
+files_type(qcom_loc_sock_t)
+files_type(qcom_loc_client_sock_t)
+
+########################################
+#
+# qcom_loc_hal_daemon local policy
+#
+
+# own sockets in /run/location and /run/loc_client
+manage_sock_files_pattern(qcom_loc_hal_daemon_t, qcom_loc_sock_t, qcom_loc_sock_t)
+
+# reply to client sockets, and remove them when the client has gone
+allow qcom_loc_hal_daemon_t qcom_loc_client_sock_t:sock_file { write unlink };
+allow qcom_loc_hal_daemon_t qcom_loc_client_domain:unix_dgram_socket sendto;
+
+# own unix datagram socket (receives client requests on hal_daemon)
+allow qcom_loc_hal_daemon_t self:unix_dgram_socket { create read write setopt };
+
+# QMI to the modem over QRTR
+allow qcom_loc_hal_daemon_t self:qipcrtr_socket { create read write getattr setopt };
+
+# /etc/gps.conf, /etc/izat.conf
+allow qcom_loc_hal_daemon_t qcom_loc_etc_t:file read_file_perms;
+
+# nvparam database and other state in /var/lib/location
+manage_files_pattern(qcom_loc_hal_daemon_t, qcom_loc_data_t, qcom_loc_data_t)
+files_search_var_lib(qcom_loc_hal_daemon_t)
+
+# user and group lookups
+auth_use_nsswitch(qcom_loc_hal_daemon_t)
+
+# SoC ID under /sys/devices/soc0
+dev_read_sysfs(qcom_loc_hal_daemon_t)
+
+# libqcci pipe used for QMI communication with the modem
+allow qcom_loc_hal_daemon_t self:fifo_file rw_fifo_file_perms;
+
+# random numbers from /dev/urandom
+dev_read_urand(qcom_loc_hal_daemon_t)
+
+# logs to journald (/run/systemd/journal/dev-log)
+logging_send_syslog_msg(qcom_loc_hal_daemon_t)

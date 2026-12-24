@@ -1,0 +1,10 @@
+#file_context for location hal daemon
+/usr/bin/location_hal_daemon -- gen_context(system_u:object_r:qcom_loc_hal_daemon_exec_t,s0)
+
+# location config, state and socket files. Client toclient_* sockets get their own type.
+/etc/gps\.conf                 -- gen_context(system_u:object_r:qcom_loc_etc_t,s0)
+/etc/izat\.conf                -- gen_context(system_u:object_r:qcom_loc_etc_t,s0)
+/var/lib/location(/.*)?              gen_context(system_u:object_r:qcom_loc_data_t,s0)
+/run/location(/.*)?                  gen_context(system_u:object_r:qcom_loc_sock_t,s0)
+/run/loc_client(/.*)?                gen_context(system_u:object_r:qcom_loc_sock_t,s0)
+/run/loc_client/toclient_.*      -s   gen_context(system_u:object_r:qcom_loc_client_sock_t,s0)
